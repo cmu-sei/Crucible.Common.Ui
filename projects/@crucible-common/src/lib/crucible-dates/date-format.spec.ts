@@ -1,0 +1,183 @@
+// Copyright 2021 Carnegie Mellon University. All Rights Reserved.
+// Released under a MIT (SEI)-style license. See LICENSE.md in the project root for license information.
+
+import {
+  formatDate,
+  formatDateTime,
+  formatTime,
+  parseApiDate,
+} from './date-format';
+import {
+  CrucibleDatePipe,
+  CrucibleDateTimePipe,
+  CrucibleTimePipe,
+} from './crucible-dates.pipes';
+
+// Every assertion pins the zone and locale, so the result does not depend on the machine running it.
+const NY = { timeZone: 'America/New_York', locale: 'en-US' };
+const UTC = { timeZone: 'UTC', locale: 'en-US' };
+const LA = { timeZone: 'America/Los_Angeles', locale: 'en-US' };
+
+describe('parseApiDate', () => {
+  it('reads a timestamp with a Z as that instant', () => {
+    expect(parseApiDate('2026-11-06T21:40:00Z')?.toISOString()).toBe(
+      '2026-11-06T21:40:00.000Z',
+    );
+  });
+
+  it('reads a timestamp with no zone designator as UTC, not local time', () => {
+    expect(parseApiDate('2026-11-06T21:40:00')?.toISOString()).toBe(
+      '2026-11-06T21:40:00.000Z',
+    );
+    expect(parseApiDate('2026-11-06 21:40:00')?.toISOString()).toBe(
+      '2026-11-06T21:40:00.000Z',
+    );
+    expect(parseApiDate('2026-11-06T21:40')?.toISOString()).toBe(
+      '2026-11-06T21:40:00.000Z',
+    );
+  });
+
+  it('honors an explicit offset', () => {
+    expect(parseApiDate('2026-11-06T21:40:00+05:30')?.toISOString()).toBe(
+      '2026-11-06T16:10:00.000Z',
+    );
+    expect(parseApiDate('2026-11-06T21:40:00-0500')?.toISOString()).toBe(
+      '2026-11-07T02:40:00.000Z',
+    );
+    expect(parseApiDate('2026-11-06T21:40:00+08')?.toISOString()).toBe(
+      '2026-11-06T13:40:00.000Z',
+    );
+  });
+
+  it('reads long fractional seconds, as .NET writes them', () => {
+    expect(parseApiDate('2026-11-06T21:40:00.1234567')?.toISOString()).toBe(
+      '2026-11-06T21:40:00.123Z',
+    );
+  });
+
+  it('reads a date-only value as midnight UTC', () => {
+    expect(parseApiDate('2026-11-06')?.toISOString()).toBe(
+      '2026-11-06T00:00:00.000Z',
+    );
+  });
+
+  it('passes a valid Date or epoch number through', () => {
+    const d = new Date('2026-11-06T21:40:00Z');
+    expect(parseApiDate(d)?.getTime()).toBe(d.getTime());
+    expect(parseApiDate(d.getTime())?.getTime()).toBe(d.getTime());
+  });
+
+  it('returns null for a missing or unreadable value', () => {
+    for (const bad of [
+      null,
+      undefined,
+      '',
+      '   ',
+      'not a date',
+      '2026-13-45T00:00:00Z',
+      new Date('x'),
+      NaN,
+    ]) {
+      expect(parseApiDate(bad as never)).toBeNull();
+    }
+  });
+
+  it('orders values by instant, not by text', () => {
+    // As text, the first sorts before the second although it is later.
+    const later = parseApiDate('2026-11-06T21:40:00.5Z').getTime();
+    const earlier = parseApiDate('2026-11-06T21:40:00Z').getTime();
+    expect(later).toBeGreaterThan(earlier);
+  });
+});
+
+describe('formatDateTime', () => {
+  it('formats viewer-local time with month name, 12-hour clock and a short zone', () => {
+    expect(formatDateTime('2026-11-06T21:40:00Z', NY)).toBe(
+      'Nov 6, 2026, 4:40 PM EST',
+    );
+    expect(formatDateTime('2026-10-14T12:30:00Z', UTC)).toBe(
+      'Oct 14, 2026, 12:30 PM UTC',
+    );
+  });
+
+  it('computes the zone name for the date shown, not for today', () => {
+    expect(formatDateTime('2026-06-05T20:30:00Z', NY)).toBe(
+      'Jun 5, 2026, 4:30 PM EDT',
+    );
+    expect(formatDateTime('2026-11-06T21:40:00Z', NY)).toContain('EST');
+  });
+
+  it('shows a zone with no short name as an offset', () => {
+    expect(
+      formatDateTime('2026-11-06T21:40:00Z', {
+        ...NY,
+        timeZone: 'Asia/Singapore',
+      }),
+    ).toBe('Nov 7, 2026, 5:40 AM GMT+8');
+  });
+
+  it('shows a zone-less API timestamp as UTC converted to the viewer zone', () => {
+    expect(formatDateTime('2026-11-06T21:40:00', NY)).toBe(
+      'Nov 6, 2026, 4:40 PM EST',
+    );
+  });
+
+  it('keeps a 12-hour clock for a viewer whose locale defaults to 24-hour', () => {
+    const text = formatDateTime('2026-11-06T21:40:00Z', {
+      timeZone: 'UTC',
+      locale: 'en-GB',
+    });
+    expect(text).not.toContain('21:40');
+    expect(text).toMatch(/9:40\s?pm/i);
+  });
+
+  it('formats a date-only value as a calendar date', () => {
+    expect(formatDateTime('2026-11-06', LA)).toBe('Nov 6, 2026');
+  });
+
+  it('is empty for a missing or invalid value', () => {
+    expect(formatDateTime(null)).toBe('');
+    expect(formatDateTime(undefined)).toBe('');
+    expect(formatDateTime('nope')).toBe('');
+  });
+});
+
+describe('formatDate', () => {
+  it('keeps a date-only value on its own calendar day west of UTC', () => {
+    expect(formatDate('2026-11-06', LA)).toBe('Nov 6, 2026');
+    expect(
+      formatDate('2026-11-06', { ...NY, timeZone: 'Pacific/Honolulu' }),
+    ).toBe('Nov 6, 2026');
+  });
+
+  it('shows a timestamp in the viewer zone, which can move the day', () => {
+    expect(formatDate('2026-11-07T02:30:00Z', LA)).toBe('Nov 6, 2026');
+    expect(formatDate('2026-11-07T02:30:00Z', UTC)).toBe('Nov 7, 2026');
+  });
+
+  it('is empty for a missing value', () => {
+    expect(formatDate(null)).toBe('');
+  });
+});
+
+describe('formatTime', () => {
+  it('shows the time and the short zone', () => {
+    expect(formatTime('2026-11-06T21:40:00Z', NY)).toBe('4:40 PM EST');
+  });
+
+  it('is empty for a missing value', () => {
+    expect(formatTime('')).toBe('');
+  });
+});
+
+describe('pipes', () => {
+  it('wrap the formatters', () => {
+    const value = '2026-11-06T21:40:00Z';
+    expect(new CrucibleDateTimePipe().transform(value)).toBe(
+      formatDateTime(value),
+    );
+    expect(new CrucibleDatePipe().transform(value)).toBe(formatDate(value));
+    expect(new CrucibleTimePipe().transform(value)).toBe(formatTime(value));
+    expect(new CrucibleDateTimePipe().transform(null)).toBe('');
+  });
+});
