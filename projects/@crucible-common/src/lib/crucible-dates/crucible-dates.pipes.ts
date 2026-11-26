@@ -9,7 +9,7 @@ import {
   formatTime,
 } from './date-format';
 
-/** `{{ value | crucibleDateTime }}` renders `Nov 6, 2026, 4:40 PM EST`. */
+/** `{{ value | crucibleDateTime }}` renders `06 Nov 2026 16:40 EST`. */
 @Pipe({ name: 'crucibleDateTime', standalone: true })
 export class CrucibleDateTimePipe implements PipeTransform {
   transform(value: DateInput): string {
@@ -17,7 +17,7 @@ export class CrucibleDateTimePipe implements PipeTransform {
   }
 }
 
-/** `{{ value | crucibleDate }}` renders `Nov 6, 2026`. */
+/** `{{ value | crucibleDate }}` renders `06 Nov 2026`. */
 @Pipe({ name: 'crucibleDate', standalone: true })
 export class CrucibleDatePipe implements PipeTransform {
   transform(value: DateInput): string {
@@ -25,7 +25,7 @@ export class CrucibleDatePipe implements PipeTransform {
   }
 }
 
-/** `{{ value | crucibleTime }}` renders `4:40 PM EST`. */
+/** `{{ value | crucibleTime }}` renders `16:40 EST`. */
 @Pipe({ name: 'crucibleTime', standalone: true })
 export class CrucibleTimePipe implements PipeTransform {
   transform(value: DateInput): string {

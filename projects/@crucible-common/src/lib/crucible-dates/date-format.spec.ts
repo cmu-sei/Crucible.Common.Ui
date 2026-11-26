@@ -91,18 +91,18 @@ describe('parseApiDate', () => {
 });
 
 describe('formatDateTime', () => {
-  it('formats viewer-local time with month name, 12-hour clock and a short zone', () => {
+  it('formats viewer-local time with day and month name, 24-hour clock and a short zone', () => {
     expect(formatDateTime('2026-11-06T21:40:00Z', NY)).toBe(
-      'Nov 6, 2026, 4:40 PM EST',
+      '06 Nov 2026 16:40 EST',
     );
     expect(formatDateTime('2026-10-14T12:30:00Z', UTC)).toBe(
-      'Oct 14, 2026, 12:30 PM UTC',
+      '14 Oct 2026 12:30 UTC',
     );
   });
 
   it('computes the zone name for the date shown, not for today', () => {
     expect(formatDateTime('2026-06-05T20:30:00Z', NY)).toBe(
-      'Jun 5, 2026, 4:30 PM EDT',
+      '05 Jun 2026 16:30 EDT',
     );
     expect(formatDateTime('2026-11-06T21:40:00Z', NY)).toContain('EST');
   });
@@ -113,26 +113,38 @@ describe('formatDateTime', () => {
         ...NY,
         timeZone: 'Asia/Singapore',
       }),
-    ).toBe('Nov 7, 2026, 5:40 AM GMT+8');
+    ).toBe('07 Nov 2026 05:40 GMT+8');
   });
 
   it('shows a zone-less API timestamp as UTC converted to the viewer zone', () => {
     expect(formatDateTime('2026-11-06T21:40:00', NY)).toBe(
-      'Nov 6, 2026, 4:40 PM EST',
+      '06 Nov 2026 16:40 EST',
     );
   });
 
-  it('keeps a 12-hour clock for a viewer whose locale defaults to 24-hour', () => {
-    const text = formatDateTime('2026-11-06T21:40:00Z', {
-      timeZone: 'UTC',
-      locale: 'en-GB',
-    });
-    expect(text).not.toContain('21:40');
-    expect(text).toMatch(/9:40\s?pm/i);
+  it('keeps the same day, month, year, time order for any viewer locale, on a 24-hour clock', () => {
+    expect(
+      formatDateTime('2026-11-06T21:40:00Z', {
+        timeZone: 'UTC',
+        locale: 'en-GB',
+      }),
+    ).toMatch(/^06 Nov 2026 21:40 /);
+    expect(
+      formatDateTime('2026-11-06T21:40:00Z', {
+        timeZone: 'UTC',
+        locale: 'en-US',
+      }),
+    ).toBe('06 Nov 2026 21:40 UTC');
+  });
+
+  it('writes midnight as 00:00, not 24:00 or 12:00 AM', () => {
+    expect(formatDateTime('2026-11-07T05:00:00Z', NY)).toBe(
+      '07 Nov 2026 00:00 EST',
+    );
   });
 
   it('formats a date-only value as a calendar date', () => {
-    expect(formatDateTime('2026-11-06', LA)).toBe('Nov 6, 2026');
+    expect(formatDateTime('2026-11-06', LA)).toBe('06 Nov 2026');
   });
 
   it('is empty for a missing or invalid value', () => {
@@ -144,15 +156,15 @@ describe('formatDateTime', () => {
 
 describe('formatDate', () => {
   it('keeps a date-only value on its own calendar day west of UTC', () => {
-    expect(formatDate('2026-11-06', LA)).toBe('Nov 6, 2026');
+    expect(formatDate('2026-11-06', LA)).toBe('06 Nov 2026');
     expect(
       formatDate('2026-11-06', { ...NY, timeZone: 'Pacific/Honolulu' }),
-    ).toBe('Nov 6, 2026');
+    ).toBe('06 Nov 2026');
   });
 
   it('shows a timestamp in the viewer zone, which can move the day', () => {
-    expect(formatDate('2026-11-07T02:30:00Z', LA)).toBe('Nov 6, 2026');
-    expect(formatDate('2026-11-07T02:30:00Z', UTC)).toBe('Nov 7, 2026');
+    expect(formatDate('2026-11-07T02:30:00Z', LA)).toBe('06 Nov 2026');
+    expect(formatDate('2026-11-07T02:30:00Z', UTC)).toBe('07 Nov 2026');
   });
 
   it('is empty for a missing value', () => {
@@ -162,7 +174,7 @@ describe('formatDate', () => {
 
 describe('formatTime', () => {
   it('shows the time and the short zone', () => {
-    expect(formatTime('2026-11-06T21:40:00Z', NY)).toBe('4:40 PM EST');
+    expect(formatTime('2026-11-06T21:40:00Z', NY)).toBe('16:40 EST');
   });
 
   it('is empty for a missing value', () => {

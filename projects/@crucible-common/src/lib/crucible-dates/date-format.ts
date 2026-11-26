@@ -4,7 +4,7 @@
 /*
  * The shared date and time formatter described in design-specs/angular/dates.md
  * (cmu-sei/crucible-development). Every timestamp shown to a user goes through these functions:
- * viewer-local time, month-name date, 12-hour time, short zone name.
+ * viewer-local time, day and month-name date, 24-hour time, short zone name.
  */
 
 /** Test and override hooks. Production callers pass nothing: the zone and locale are the viewer's. */
@@ -67,18 +67,45 @@ export function parseApiDate(value: DateInput): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function format(
+const WITH_ZONE: Intl.DateTimeFormatOptions = { timeZoneName: 'short' };
+const DATE_PARTS: Intl.DateTimeFormatOptions = {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+};
+// 24-hour clock: 12-hour AM/PM is easy to misread across countries and engagements.
+const TIME_PARTS: Intl.DateTimeFormatOptions = {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+};
+
+/** Formats with Intl, then reads the parts so they can be joined in one fixed order whatever the locale. */
+function parts(
   date: Date,
-  parts: Intl.DateTimeFormatOptions,
+  wanted: Intl.DateTimeFormatOptions,
   options?: DateFormatOptions,
-): string {
-  return new Intl.DateTimeFormat(options?.locale, {
-    ...parts,
-    ...(options?.timeZone ? { timeZone: options.timeZone } : {}),
-  }).format(date);
+  utc = false,
+): Record<string, string> {
+  const found: Record<string, string> = {};
+  const timeZone = utc ? 'UTC' : options?.timeZone;
+
+  for (const part of new Intl.DateTimeFormat(options?.locale, {
+    ...wanted,
+    ...(timeZone ? { timeZone } : {}),
+  }).formatToParts(date)) {
+    found[part.type] = part.value;
+  }
+
+  return found;
 }
 
-/** `Nov 6, 2026, 4:40 PM EST`. A date-only value formats as `Nov 6, 2026`. */
+const dateText = (p: Record<string, string>): string =>
+  `${p.day} ${p.month} ${p.year}`;
+const timeText = (p: Record<string, string>): string =>
+  `${p.hour}:${p.minute}`;
+
+/** `06 Nov 2026 16:40 EST`. A date-only value formats as `06 Nov 2026`. */
 export function formatDateTime(
   value: DateInput,
   options?: DateFormatOptions,
@@ -89,26 +116,22 @@ export function formatDateTime(
 
   const date = parseApiDate(value);
 
-  return date
-    ? format(
-        date,
-        {
-          year: 'numeric',
-          month: 'short',
-          day: 'numeric',
-          hour: 'numeric',
-          minute: '2-digit',
-          hour12: true,
-          // The zone name is computed for this date, not for today, so a November date reads EST in October.
-          timeZoneName: 'short',
-        },
-        options,
-      )
-    : '';
+  if (!date) {
+    return '';
+  }
+
+  // The zone name is computed for this date, not for today, so a November date reads EST in October.
+  const p = parts(
+    date,
+    { ...DATE_PARTS, ...TIME_PARTS, ...WITH_ZONE },
+    options,
+  );
+
+  return `${dateText(p)} ${timeText(p)} ${p.timeZoneName}`;
 }
 
 /**
- * `Nov 6, 2026`. A date-only value is a calendar date, not an instant: it is formatted in UTC and never
+ * `06 Nov 2026`. A date-only value is a calendar date, not an instant: it is formatted in UTC and never
  * converted to local time, so a viewer west of UTC does not see the previous day. A timestamp is shown
  * in the viewer's zone.
  */
@@ -118,38 +141,23 @@ export function formatDate(
 ): string {
   const date = parseApiDate(value);
 
-  if (!date) {
-    return '';
-  }
-
-  const parts: Intl.DateTimeFormatOptions = {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  };
-
-  return isDateOnly(value)
-    ? format(date, { ...parts, timeZone: 'UTC' }, { locale: options?.locale })
-    : format(date, parts, options);
+  return date
+    ? dateText(parts(date, DATE_PARTS, options, isDateOnly(value)))
+    : '';
 }
 
-/** `4:40 PM EST`. */
+/** `16:40 EST`. */
 export function formatTime(
   value: DateInput,
   options?: DateFormatOptions,
 ): string {
   const date = parseApiDate(value);
 
-  return date
-    ? format(
-        date,
-        {
-          hour: 'numeric',
-          minute: '2-digit',
-          hour12: true,
-          timeZoneName: 'short',
-        },
-        options,
-      )
-    : '';
+  if (!date) {
+    return '';
+  }
+
+  const p = parts(date, { ...TIME_PARTS, ...WITH_ZONE }, options);
+
+  return `${timeText(p)} ${p.timeZoneName}`;
 }
