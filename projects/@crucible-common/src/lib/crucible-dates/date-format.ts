@@ -218,12 +218,12 @@ export function formatDate(
   return date ? fields(date, options, isDateOnly(value)).date : '';
 }
 
-/** `16:40 EST`, or `16:40:05 EST` with `seconds`. */
+/** `16:40 EST`, or `16:40:05 EST` with `seconds`. A date-only value has no time, so it formats as ''. */
 export function formatTime(
   value: DateInput,
   options?: DateFormatOptions,
 ): string {
-  const date = parseApiDate(value);
+  const date = isDateOnly(value) ? null : parseApiDate(value);
 
   if (!date) {
     return '';

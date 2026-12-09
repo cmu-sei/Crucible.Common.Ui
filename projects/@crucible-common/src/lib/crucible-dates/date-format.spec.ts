@@ -288,6 +288,10 @@ describe('formatTime', () => {
     expect(formatTime('2026-11-06T21:40:00Z', NY)).toBe('16:40 EST');
   });
 
+  it('is empty for a date-only value, which has no time', () => {
+    expect(formatTime('2026-11-06', NY)).toBe('');
+  });
+
   it('is empty for a missing value', () => {
     expect(formatTime('')).toBe('');
   });
