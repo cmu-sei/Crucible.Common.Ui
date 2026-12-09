@@ -76,6 +76,13 @@ describe('parseApiDate', () => {
       'not a date',
       '2026-13-45T00:00:00Z',
       new Date('x'),
+      // Impossible days and times, which Date would roll over to a real one.
+      '2026-02-30',
+      '2026-02-29T12:00:00Z',
+      '2026-04-31T08:00:00',
+      '2026-11-06T24:00:00Z',
+      '2026-11-06T10:60:00Z',
+      '2026-11-06T10:30:60Z',
       NaN,
     ]) {
       expect(parseApiDate(bad as never)).toBeNull();

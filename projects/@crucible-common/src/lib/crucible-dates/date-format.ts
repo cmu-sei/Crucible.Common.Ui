@@ -38,6 +38,25 @@ function isDateOnly(value: DateInput): value is string {
  * string with no zone designator as local time, which silently shifts every value. This reads it as UTC.
  * A date-only string is read as midnight UTC. Returns null for a missing or unreadable value.
  */
+/** False for an impossible day such as `2026-02-30`, which `Date` would roll over to 2 March. */
+function isCalendarDate(ymd: string): boolean {
+  const [year, month, day] = ymd.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+/** False for an impossible time such as `24:00` or `10:60`, which `Date` would roll over. */
+function isClockTime(hms: string): boolean {
+  const [hour, minute, second = 0] = hms.split(':').map(Number);
+
+  return hour < 24 && minute < 60 && second < 60;
+}
+
 export function parseApiDate(value: DateInput): Date | null {
   if (value === null || value === undefined || value === '') {
     return null;
@@ -53,11 +72,15 @@ export function parseApiDate(value: DateInput): Date | null {
     const text = value.trim();
 
     if (DATE_ONLY.test(text)) {
+      if (!isCalendarDate(text)) {
+        return null;
+      }
+
       date = new Date(`${text}T00:00:00Z`);
     } else {
       const match = TIMESTAMP.exec(text);
 
-      if (!match) {
+      if (!match || !isCalendarDate(match[1]) || !isClockTime(match[2])) {
         return null;
       }
 
