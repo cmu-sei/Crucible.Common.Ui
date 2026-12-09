@@ -7,8 +7,13 @@
  * viewer-local time, day and month-name date, 24-hour time, short zone name.
  */
 
-/** Test and override hooks. Production callers pass nothing: the zone and locale are the viewer's. */
+/** Formatting options. Production callers pass at most `seconds`: the zone and locale are the viewer's. */
 export interface DateFormatOptions {
+  /**
+   * Show seconds (`16:40:05`). Off by default. Use it where the order of events seconds apart matters, such
+   * as lab deployment errors, task results, submissions and event logs. Ignored by `formatDate`.
+   */
+  seconds?: boolean;
   /** IANA zone to format in instead of the viewer's. Ignored for a date-only value, which is always UTC. */
   timeZone?: string;
   /** Locale to format in instead of the browser's. */
@@ -100,12 +105,18 @@ function parts(
   return found;
 }
 
+const SECOND_PART: Intl.DateTimeFormatOptions = { second: '2-digit' };
+
+/** The time parts, with seconds when asked for. */
+const timeParts = (options?: DateFormatOptions): Intl.DateTimeFormatOptions =>
+  options?.seconds ? { ...TIME_PARTS, ...SECOND_PART } : TIME_PARTS;
+
 const dateText = (p: Record<string, string>): string =>
   `${p.day} ${p.month} ${p.year}`;
 const timeText = (p: Record<string, string>): string =>
-  `${p.hour}:${p.minute}`;
+  p.second ? `${p.hour}:${p.minute}:${p.second}` : `${p.hour}:${p.minute}`;
 
-/** `06 Nov 2026 16:40 EST`. A date-only value formats as `06 Nov 2026`. */
+/** `06 Nov 2026 16:40 EST`, or `06 Nov 2026 16:40:05 EST` with `seconds`. A date-only value formats as `06 Nov 2026`. */
 export function formatDateTime(
   value: DateInput,
   options?: DateFormatOptions,
@@ -123,7 +134,7 @@ export function formatDateTime(
   // The zone name is computed for this date, not for today, so a November date reads EST in October.
   const p = parts(
     date,
-    { ...DATE_PARTS, ...TIME_PARTS, ...WITH_ZONE },
+    { ...DATE_PARTS, ...timeParts(options), ...WITH_ZONE },
     options,
   );
 
@@ -146,7 +157,7 @@ export function formatDate(
     : '';
 }
 
-/** `16:40 EST`. */
+/** `16:40 EST`, or `16:40:05 EST` with `seconds`. */
 export function formatTime(
   value: DateInput,
   options?: DateFormatOptions,
@@ -157,7 +168,7 @@ export function formatTime(
     return '';
   }
 
-  const p = parts(date, { ...TIME_PARTS, ...WITH_ZONE }, options);
+  const p = parts(date, { ...timeParts(options), ...WITH_ZONE }, options);
 
   return `${timeText(p)} ${p.timeZoneName}`;
 }

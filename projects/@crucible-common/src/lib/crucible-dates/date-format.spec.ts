@@ -154,6 +154,51 @@ describe('formatDateTime', () => {
   });
 });
 
+describe('seconds', () => {
+  it('adds two-digit seconds to formatDateTime when asked', () => {
+    expect(
+      formatDateTime('2026-11-06T21:40:05Z', { ...NY, seconds: true }),
+    ).toBe('06 Nov 2026 16:40:05 EST');
+    expect(
+      formatDateTime('2026-11-06T05:00:00Z', { ...UTC, seconds: true }),
+    ).toBe('06 Nov 2026 05:00:00 UTC');
+  });
+
+  it('adds seconds to formatTime when asked', () => {
+    expect(formatTime('2026-11-06T21:40:05Z', { ...NY, seconds: true })).toBe(
+      '16:40:05 EST',
+    );
+  });
+
+  it('drops seconds by default, without rounding', () => {
+    expect(formatDateTime('2026-11-06T21:40:59Z', NY)).toBe(
+      '06 Nov 2026 16:40 EST',
+    );
+    expect(formatTime('2026-11-06T21:40:59Z', NY)).toBe('16:40 EST');
+  });
+
+  it('keeps the same order for any viewer locale', () => {
+    for (const locale of ['en-GB', 'de-DE', 'fr-FR', 'ja-JP']) {
+      expect(
+        formatDateTime('2026-11-06T21:40:05Z', {
+          timeZone: 'UTC',
+          locale,
+          seconds: true,
+        }),
+      ).toMatch(/^06 \S+ 2026 21:40:05 \S+/);
+    }
+  });
+
+  it('does not change formatDate or a date-only value', () => {
+    expect(formatDate('2026-11-06T21:40:05Z', { ...NY, seconds: true })).toBe(
+      '06 Nov 2026',
+    );
+    expect(formatDateTime('2026-11-06', { ...NY, seconds: true })).toBe(
+      '06 Nov 2026',
+    );
+  });
+});
+
 describe('formatDate', () => {
   it('keeps a date-only value on its own calendar day west of UTC', () => {
     expect(formatDate('2026-11-06', LA)).toBe('06 Nov 2026');
@@ -191,5 +236,16 @@ describe('pipes', () => {
     expect(new CrucibleDatePipe().transform(value)).toBe(formatDate(value));
     expect(new CrucibleTimePipe().transform(value)).toBe(formatTime(value));
     expect(new CrucibleDateTimePipe().transform(null)).toBe('');
+  });
+
+  it('pass the seconds option through', () => {
+    const value = '2026-11-06T21:40:05Z';
+    expect(new CrucibleDateTimePipe().transform(value, { seconds: true })).toBe(
+      formatDateTime(value, { seconds: true }),
+    );
+    expect(new CrucibleTimePipe().transform(value, { seconds: true })).toBe(
+      formatTime(value, { seconds: true }),
+    );
+    expect(formatTime(value, { seconds: true })).toMatch(/:05 /);
   });
 });
