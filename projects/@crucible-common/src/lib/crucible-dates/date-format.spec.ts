@@ -67,10 +67,17 @@ describe('parseApiDate', () => {
   });
 
   it('reads years below 100 as written, not as 19xx', () => {
-    expect(parseApiDate('0001-01-01T00:00:00')?.toISOString()).toBe(
-      '0001-01-01T00:00:00.000Z',
+    expect(parseApiDate('0001-01-02T00:00:00')?.toISOString()).toBe(
+      '0001-01-02T00:00:00.000Z',
     );
     expect(formatDate('0050-06-01', { locale: 'en-US' })).toBe('01 Jun 0050');
+  });
+
+  it("treats .NET's DateTime.MinValue as never set, and rejects year 0", () => {
+    expect(parseApiDate('0001-01-01T00:00:00')).toBeNull();
+    expect(parseApiDate('0001-01-01T00:00:00.0000000Z')).toBeNull();
+    expect(formatDateTime('0001-01-01T00:00:00', NY)).toBe('');
+    expect(parseApiDate('0000-06-01')).toBeNull();
   });
 
   it('reads a date-only value as midnight UTC', () => {

@@ -36,6 +36,11 @@ function isDateOnly(value: DateInput): value is string {
 /** False for an impossible day such as `2026-02-30`, which `Date` would roll over to 2 March. */
 function isCalendarDate(ymd: string): boolean {
   const [year, month, day] = ymd.split('-').map(Number);
+
+  if (year < 1) {
+    return false;
+  }
+
   // setUTCFullYear, not Date.UTC, which reads years 0-99 as 1900-1999.
   const date = new Date(0);
   date.setUTCFullYear(year, month - 1, day);
@@ -57,8 +62,12 @@ function isClockTime(hms: string): boolean {
 /**
  * The one parser for API timestamps. The API sends UTC, and `new Date('2026-11-06T21:40:00')` reads a
  * string with no zone designator as local time, which silently shifts every value. This reads it as UTC.
- * A date-only string is read as midnight UTC. Returns null for a missing or unreadable value.
+ * A date-only string is read as midnight UTC. Returns null for a missing or unreadable value, and for
+ * .NET's DateTime.MinValue, which means the date was never set.
  */
+// .NET's DateTime.MinValue, 0001-01-01T00:00:00Z: the default for a date that was never set.
+const DOTNET_MIN_VALUE = -62135596800000;
+
 export function parseApiDate(value: DateInput): Date | null {
   if (value === null || value === undefined || value === '') {
     return null;
@@ -99,7 +108,9 @@ export function parseApiDate(value: DateInput): Date | null {
     }
   }
 
-  return Number.isNaN(date.getTime()) ? null : date;
+  const time = date.getTime();
+
+  return Number.isNaN(time) || time === DOTNET_MIN_VALUE ? null : date;
 }
 
 // Gregorian calendar and Latin digits for every locale, so a th-TH viewer sees 2026, not the Buddhist 2569,
