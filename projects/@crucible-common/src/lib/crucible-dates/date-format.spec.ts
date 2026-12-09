@@ -181,6 +181,28 @@ describe('formatDateTime', () => {
     }
   });
 
+  it('names the month and pads every number in every locale', () => {
+    const value = '2026-11-06T01:02:05Z';
+    const expected: Record<string, string> = {
+      'cs-CZ': '06 lis 2026 01:02:05 UTC',
+      'fi-FI': '06 marras 2026 01:02:05 UTC',
+      'ja-JP': '06 11月 2026 01:02:05 UTC',
+      'zh-CN': '06 11月 2026 01:02:05 UTC',
+      'ko-KR': '06 11월 2026 01:02:05 UTC',
+      'de-DE': '06 Nov 2026 01:02:05 UTC',
+    };
+
+    for (const [locale, text] of Object.entries(expected)) {
+      expect(
+        formatDateTime(value, { timeZone: 'UTC', locale, seconds: true }),
+      ).toBe(text);
+    }
+
+    expect(
+      formatTime(value, { timeZone: 'UTC', locale: 'lo-LA', seconds: true }),
+    ).toBe('01:02:05 UTC');
+  });
+
   it('writes midnight as 00:00, not 24:00 or 12:00 AM', () => {
     expect(formatDateTime('2026-11-07T05:00:00Z', NY)).toBe(
       '07 Nov 2026 00:00 EST',

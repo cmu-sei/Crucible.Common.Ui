@@ -102,25 +102,26 @@ export function parseApiDate(value: DateInput): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-const WITH_ZONE: Intl.DateTimeFormatOptions = { timeZoneName: 'short' };
-const DATE_PARTS: Intl.DateTimeFormatOptions = {
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-};
-// 24-hour clock: 12-hour AM/PM is easy to misread across countries and engagements.
-const TIME_PARTS: Intl.DateTimeFormatOptions = {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-};
-
 // Gregorian calendar and Latin digits for every locale, so a th-TH viewer sees 2026, not the Buddhist 2569,
 // and partners in different countries read the same numbers. The locale still names the month and zone.
 const FIXED: Intl.DateTimeFormatOptions = {
   calendar: 'gregory',
   numberingSystem: 'latn',
 };
+// The numbers are read as numbers and padded here: some locales ignore '2-digit' (ko-KR writes minute 2),
+// and in a combined format some give the month as a number (cs-CZ, ja-JP). h23: midnight is 00, not 24.
+const NUMBERS: Intl.DateTimeFormatOptions = {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+  hourCycle: 'h23',
+  timeZoneName: 'short',
+};
+// The month name is formatted on its own, so every locale gives a name (lis, 11月), never a bare number.
+const MONTH_NAME: Intl.DateTimeFormatOptions = { month: 'short' };
 
 // Building an Intl.DateTimeFormat is far slower than using one, and a table formats hundreds of values.
 const formatters = new Map<string, Intl.DateTimeFormat>();
@@ -140,37 +141,48 @@ function formatter(
   return found;
 }
 
-/** Formats with Intl, then reads the parts so they can be joined in one fixed order whatever the locale. */
-function parts(
-  date: Date,
-  wanted: Intl.DateTimeFormatOptions,
-  options?: DateFormatOptions,
-  utc = false,
-): Record<string, string> {
-  const found: Record<string, string> = {};
-  const timeZone = utc ? 'UTC' : options?.timeZone;
-
-  for (const part of formatter(options?.locale, {
-    ...FIXED,
-    ...wanted,
-    ...(timeZone ? { timeZone } : {}),
-  }).formatToParts(date)) {
-    found[part.type] = part.value;
-  }
-
-  return found;
+interface Fields {
+  date: string;
+  time: string;
+  zone: string;
 }
 
-const SECOND_PART: Intl.DateTimeFormatOptions = { second: '2-digit' };
+const pad = (value: string | undefined, length = 2): string =>
+  (value ?? '').padStart(length, '0');
 
-/** The time parts, with seconds when asked for. */
-const timeParts = (options?: DateFormatOptions): Intl.DateTimeFormatOptions =>
-  options?.seconds ? { ...TIME_PARTS, ...SECOND_PART } : TIME_PARTS;
+/**
+ * The date, time and zone name of `date` in the viewer's zone (or UTC for a date-only value), each built
+ * in one fixed order whatever the locale. The zone name is computed for this date, not for today, so a
+ * November date reads EST in October.
+ */
+function fields(
+  date: Date,
+  options: DateFormatOptions | undefined,
+  utc = false,
+): Fields {
+  const timeZone = utc ? 'UTC' : options?.timeZone;
+  const zoned = { ...FIXED, ...(timeZone ? { timeZone } : {}) };
+  const p: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
 
-const dateText = (p: Record<string, string>): string =>
-  `${p.day} ${p.month} ${p.year}`;
-const timeText = (p: Record<string, string>): string =>
-  p.second ? `${p.hour}:${p.minute}:${p.second}` : `${p.hour}:${p.minute}`;
+  for (const part of formatter(options?.locale, {
+    ...zoned,
+    ...NUMBERS,
+  }).formatToParts(date)) {
+    p[part.type] = part.value;
+  }
+
+  const month = formatter(options?.locale, {
+    ...zoned,
+    ...MONTH_NAME,
+  }).format(date);
+  const clock = `${pad(p.hour)}:${pad(p.minute)}`;
+
+  return {
+    date: `${pad(p.day)} ${month} ${pad(p.year, 4)}`,
+    time: options?.seconds ? `${clock}:${pad(p.second)}` : clock,
+    zone: p.timeZoneName ?? '',
+  };
+}
 
 /** `06 Nov 2026 16:40 EST`, or `06 Nov 2026 16:40:05 EST` with `seconds`. A date-only value formats as `06 Nov 2026`. */
 export function formatDateTime(
@@ -187,14 +199,9 @@ export function formatDateTime(
     return '';
   }
 
-  // The zone name is computed for this date, not for today, so a November date reads EST in October.
-  const p = parts(
-    date,
-    { ...DATE_PARTS, ...timeParts(options), ...WITH_ZONE },
-    options,
-  );
+  const f = fields(date, options);
 
-  return `${dateText(p)} ${timeText(p)} ${p.timeZoneName}`;
+  return [f.date, f.time, f.zone].filter(Boolean).join(' ');
 }
 
 /**
@@ -208,9 +215,7 @@ export function formatDate(
 ): string {
   const date = parseApiDate(value);
 
-  return date
-    ? dateText(parts(date, DATE_PARTS, options, isDateOnly(value)))
-    : '';
+  return date ? fields(date, options, isDateOnly(value)).date : '';
 }
 
 /** `16:40 EST`, or `16:40:05 EST` with `seconds`. */
@@ -224,7 +229,7 @@ export function formatTime(
     return '';
   }
 
-  const p = parts(date, { ...timeParts(options), ...WITH_ZONE }, options);
+  const f = fields(date, options);
 
-  return `${timeText(p)} ${p.timeZoneName}`;
+  return [f.time, f.zone].filter(Boolean).join(' ');
 }
