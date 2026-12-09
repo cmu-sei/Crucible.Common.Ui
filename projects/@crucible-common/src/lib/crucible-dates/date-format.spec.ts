@@ -1,6 +1,8 @@
 // Copyright 2021 Carnegie Mellon University. All Rights Reserved.
 // Released under a MIT (SEI)-style license. See LICENSE.md in the project root for license information.
 
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import {
   formatDate,
   formatDateTime,
@@ -262,6 +264,34 @@ describe('pipes', () => {
     expect(new CrucibleDatePipe().transform(value)).toBe(formatDate(value));
     expect(new CrucibleTimePipe().transform(value)).toBe(formatTime(value));
     expect(new CrucibleDateTimePipe().transform(null)).toBe('');
+  });
+
+  it('render in a template', () => {
+    @Component({
+      imports: [CrucibleDateTimePipe, CrucibleDatePipe, CrucibleTimePipe],
+      template: `<span id="dt">{{ value | crucibleDateTime }}</span>
+        <span id="dts">{{ value | crucibleDateTime: { seconds: true } }}</span>
+        <span id="d">{{ value | crucibleDate }}</span>
+        <span id="t">{{ value | crucibleTime }}</span>
+        <span id="none">{{ missing | crucibleDateTime }}</span>`,
+    })
+    class HostComponent {
+      value = '2026-11-06T21:40:05Z';
+      missing = null;
+    }
+
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    const text = (id: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector(`#${id}`)
+        ?.textContent;
+    const value = '2026-11-06T21:40:05Z';
+
+    expect(text('dt')).toBe(formatDateTime(value));
+    expect(text('dts')).toBe(formatDateTime(value, { seconds: true }));
+    expect(text('d')).toBe(formatDate(value));
+    expect(text('t')).toBe(formatTime(value));
+    expect(text('none')).toBe('');
   });
 
   it('pass the seconds option through', () => {

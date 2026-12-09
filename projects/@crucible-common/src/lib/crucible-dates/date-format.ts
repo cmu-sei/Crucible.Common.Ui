@@ -115,6 +115,24 @@ const FIXED: Intl.DateTimeFormatOptions = {
   numberingSystem: 'latn',
 };
 
+// Building an Intl.DateTimeFormat is far slower than using one, and a table formats hundreds of values.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatter(
+  locale: string | undefined,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  const key = `${locale ?? ''}|${JSON.stringify(options)}`;
+  let found = formatters.get(key);
+
+  if (!found) {
+    found = new Intl.DateTimeFormat(locale, options);
+    formatters.set(key, found);
+  }
+
+  return found;
+}
+
 /** Formats with Intl, then reads the parts so they can be joined in one fixed order whatever the locale. */
 function parts(
   date: Date,
@@ -125,7 +143,7 @@ function parts(
   const found: Record<string, string> = {};
   const timeZone = utc ? 'UTC' : options?.timeZone;
 
-  for (const part of new Intl.DateTimeFormat(options?.locale, {
+  for (const part of formatter(options?.locale, {
     ...FIXED,
     ...wanted,
     ...(timeZone ? { timeZone } : {}),
