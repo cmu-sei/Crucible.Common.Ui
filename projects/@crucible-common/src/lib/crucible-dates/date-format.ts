@@ -108,6 +108,13 @@ const TIME_PARTS: Intl.DateTimeFormatOptions = {
   hourCycle: 'h23',
 };
 
+// Gregorian calendar and Latin digits for every locale, so a th-TH viewer sees 2026, not the Buddhist 2569,
+// and partners in different countries read the same numbers. The locale still names the month and zone.
+const FIXED: Intl.DateTimeFormatOptions = {
+  calendar: 'gregory',
+  numberingSystem: 'latn',
+};
+
 /** Formats with Intl, then reads the parts so they can be joined in one fixed order whatever the locale. */
 function parts(
   date: Date,
@@ -119,6 +126,7 @@ function parts(
   const timeZone = utc ? 'UTC' : options?.timeZone;
 
   for (const part of new Intl.DateTimeFormat(options?.locale, {
+    ...FIXED,
     ...wanted,
     ...(timeZone ? { timeZone } : {}),
   }).formatToParts(date)) {

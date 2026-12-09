@@ -144,6 +144,25 @@ describe('formatDateTime', () => {
     ).toBe('06 Nov 2026 21:40 UTC');
   });
 
+  it('uses the Gregorian calendar and Latin digits for every locale', () => {
+    const value = '2026-11-06T21:40:05Z';
+
+    for (const locale of [
+      'th-TH',
+      'ar-EG',
+      'fa-IR',
+      'ja-JP-u-ca-japanese',
+      'zh-CN-u-ca-chinese',
+    ]) {
+      expect(
+        formatDateTime(value, { timeZone: 'UTC', locale, seconds: true }),
+      ).toMatch(/^06 \S.* 2026 21:40:05 \S+$/);
+      expect(formatDate(value, { timeZone: 'UTC', locale })).toMatch(
+        /^06 \S.* 2026$/,
+      );
+    }
+  });
+
   it('writes midnight as 00:00, not 24:00 or 12:00 AM', () => {
     expect(formatDateTime('2026-11-07T05:00:00Z', NY)).toBe(
       '07 Nov 2026 00:00 EST',
