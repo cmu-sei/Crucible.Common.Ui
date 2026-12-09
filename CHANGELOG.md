@@ -1,5 +1,11 @@
 ## Unreleased
 
+- Added the `crucible-dates` formatter, implementing the Crucible dates design
+  specification: `parseApiDate`, `formatDateTime`, `formatDate`, `formatTime` and the
+  `crucibleDateTime`, `crucibleDate` and `crucibleTime` pipes. Dates show in the viewer's
+  time zone as `06 Nov 2026 16:40 EST` (24-hour); a timestamp with no zone designator is read as
+  UTC; a date-only value stays on its calendar day. `{ seconds: true }` (formatter option or pipe
+  argument) shows `16:40:05`, for times where seconds matter, such as lab deployment errors.
 - **BREAKING CHANGE** - Removed the `comn-theme` module (`provideCrucibleTheme` with
   `defaultThemeColor`, `ComnDynamicThemeService`, `ComnFaviconService`,
   `crucibleThemeInitializer`). It generated a Material 3 palette at runtime from
