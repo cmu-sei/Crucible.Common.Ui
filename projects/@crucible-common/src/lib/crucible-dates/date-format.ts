@@ -33,15 +33,12 @@ function isDateOnly(value: DateInput): value is string {
   return typeof value === 'string' && DATE_ONLY.test(value.trim());
 }
 
-/**
- * The one parser for API timestamps. The API sends UTC, and `new Date('2026-11-06T21:40:00')` reads a
- * string with no zone designator as local time, which silently shifts every value. This reads it as UTC.
- * A date-only string is read as midnight UTC. Returns null for a missing or unreadable value.
- */
 /** False for an impossible day such as `2026-02-30`, which `Date` would roll over to 2 March. */
 function isCalendarDate(ymd: string): boolean {
   const [year, month, day] = ymd.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
+  // setUTCFullYear, not Date.UTC, which reads years 0-99 as 1900-1999.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
 
   return (
     date.getUTCFullYear() === year &&
@@ -57,6 +54,11 @@ function isClockTime(hms: string): boolean {
   return hour < 24 && minute < 60 && second < 60;
 }
 
+/**
+ * The one parser for API timestamps. The API sends UTC, and `new Date('2026-11-06T21:40:00')` reads a
+ * string with no zone designator as local time, which silently shifts every value. This reads it as UTC.
+ * A date-only string is read as midnight UTC. Returns null for a missing or unreadable value.
+ */
 export function parseApiDate(value: DateInput): Date | null {
   if (value === null || value === undefined || value === '') {
     return null;
@@ -84,11 +86,16 @@ export function parseApiDate(value: DateInput): Date | null {
         return null;
       }
 
+      // .NET writes seven fraction digits; the Date string format defines three, so keep milliseconds.
+      const time = match[2].replace(
+        /\.(\d+)$/,
+        (_, fraction: string) => `.${fraction.padEnd(3, '0').slice(0, 3)}`,
+      );
       const zone = match[3] ?? 'Z';
       const offset = /^[+-]\d{2}$/.test(zone)
         ? `${zone}:00`
         : zone.replace(/^([+-]\d{2})(\d{2})$/, '$1:$2');
-      date = new Date(`${match[1]}T${match[2]}${offset.toUpperCase()}`);
+      date = new Date(`${match[1]}T${time}${offset.toUpperCase()}`);
     }
   }
 

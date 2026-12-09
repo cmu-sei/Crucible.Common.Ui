@@ -57,6 +57,22 @@ describe('parseApiDate', () => {
     );
   });
 
+  it('keeps milliseconds of a longer fraction, so any Date parser reads it', () => {
+    expect(parseApiDate('2026-11-06T21:40:00.1234567Z')?.toISOString()).toBe(
+      '2026-11-06T21:40:00.123Z',
+    );
+    expect(parseApiDate('2026-11-06T21:40:00.5')?.toISOString()).toBe(
+      '2026-11-06T21:40:00.500Z',
+    );
+  });
+
+  it('reads years below 100 as written, not as 19xx', () => {
+    expect(parseApiDate('0001-01-01T00:00:00')?.toISOString()).toBe(
+      '0001-01-01T00:00:00.000Z',
+    );
+    expect(formatDate('0050-06-01', { locale: 'en-US' })).toBe('01 Jun 0050');
+  });
+
   it('reads a date-only value as midnight UTC', () => {
     expect(parseApiDate('2026-11-06')?.toISOString()).toBe(
       '2026-11-06T00:00:00.000Z',
