@@ -28,6 +28,9 @@ const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const TIMESTAMP =
   /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(Z|[+-]\d{2}(?::?\d{2})?)?$/i;
 
+// .NET's DateTime.MinValue, 0001-01-01T00:00:00Z: the default for a date that was never set.
+const DOTNET_MIN_VALUE = -62135596800000;
+
 /** True for a calendar date with no time of day, such as `2026-11-06`. A `Date` is always an instant. */
 function isDateOnly(value: DateInput): value is string {
   return typeof value === 'string' && DATE_ONLY.test(value.trim());
@@ -65,9 +68,6 @@ function isClockTime(hms: string): boolean {
  * A date-only string is read as midnight UTC. Returns null for a missing or unreadable value, and for
  * .NET's DateTime.MinValue, which means the date was never set.
  */
-// .NET's DateTime.MinValue, 0001-01-01T00:00:00Z: the default for a date that was never set.
-const DOTNET_MIN_VALUE = -62135596800000;
-
 export function parseApiDate(value: DateInput): Date | null {
   if (value === null || value === undefined || value === '') {
     return null;
